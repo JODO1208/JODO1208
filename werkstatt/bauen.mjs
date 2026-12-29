@@ -34,8 +34,9 @@ function anim(attr, werte, zeiten, dauer, ruhe, modus = 'linear') {
   if (modus === 'linear' && z.at(-1) !== '1') { w.push(w.at(-1)); z.push('1'); }
   return `<animate attributeName="${attr}" dur="${r1(dauer)}s" repeatCount="indefinite" calcMode="${modus}" keyTimes="${z.join(';')}" values="${w.join(';')}"/>`;
 }
-const svg = (w, h, titel, inhalt, extra = '') =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img"><title>${titel}</title>${extra}<clipPath id="r"><rect width="${w}" height="${h}" rx="14"/></clipPath><g clip-path="url(#r)">${inhalt}</g></svg>`;
+let kachel = null; // Ausschnitt [x, y, b, h] für die kleinen Bilder im Profil
+const svg = (w, h, titel, inhalt) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${kachel ? kachel.join(' ') : `0 0 ${w} ${h}`}" width="${kachel ? kachel[2] : w}" height="${kachel ? kachel[3] : h}" role="img"><title>${titel}</title><clipPath id="r"><rect ${kachel ? `x="${kachel[0]}" y="${kachel[1]}" width="${kachel[2]}" height="${kachel[3]}" rx="22"` : `width="${w}" height="${h}" rx="14"`}/></clipPath><g clip-path="url(#r)">${inhalt}</g></svg>`;
 
 function kamera(auge, ziel, brenn, cx, cy) {
   const n = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
@@ -87,8 +88,8 @@ function roboter(K, glieder, qs, zeiten, dauer, ruheIdx, farben) {
 // ---------------------------------------------------------------- Banner
 function banner(S) {
   const { striche, frames, rueck, dauer } = S.schreiben();
-  const W = 1200, H = 560, SZ = 440;
-  const K = kamera([4.3, -0.75, 1.35], [0.75, 0.0, 0.86], 1700, 600, 232);
+  const W = 1200, H = 480, SZ = 404;
+  const K = kamera([4.3, -0.75, 1.35], [0.75, 0.0, 0.86], 1700, 600, 214);
   const halt = 6, ende = dauer + halt, gesamt = ende + 1.2;
   const t = [...frames.map((f) => f.t), ende, ...rueck.map((f) => f.t + halt)];
   const mit = (f) => { const v = frames.map(f); return [...v, v.at(-1), ...rueck.map(f)]; };
@@ -102,13 +103,13 @@ function banner(S) {
     };
   });
   // Gelenkwinkel als Kurven, wie im Diagramm von RoboSim
-  const x0 = 70, x1 = W - 34, yo = SZ + 20, yu = H - 20;
+  const x0 = 70, x1 = W - 34, yo = SZ + 13, yu = H - 13;
   const X = (z) => x0 + ((x1 - x0) * z) / dauer;
   const kurven = JF.map((c, k) => {
     const v = frames.map((f) => f.q[k]), lo = Math.min(...v), hi = Math.max(...v);
     return `<path d="${linie(frames.map((f) => [X(f.t), yu - ((f.q[k] - lo) / (hi - lo || 1)) * (yu - yo)]))}" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" fill="none"/>`;
   }).join('');
-  const namen = JF.map((c, k) => `<text x="${k % 2 ? 40 : 14}" y="${SZ + 40 + Math.floor(k / 2) * 27}" font-family="${MONO}" font-size="16" font-weight="700" fill="${c}">J${k + 1}</text>`).join('');
+  const namen = JF.map((c, k) => `<text x="${k % 2 ? 40 : 14}" y="${SZ + 24 + Math.floor(k / 2) * 21}" font-family="${MONO}" font-size="16" font-weight="700" fill="${c}">J${k + 1}</text>`).join('');
   const lauf = [...frames.map((f) => r1(X(f.t))), r1(x1), ...rueck.map((_, j) => r1(x1 + ((x0 - x1) * (j + 1)) / rueck.length))];
   const kopf = `<line x1="${r1(x1)}" x2="${r1(x1)}" y1="${SZ + 8}" y2="${H - 8}" stroke="#e2e8f0" stroke-width="2.5">${anim('x1', lauf, t, gesamt)}${anim('x2', lauf, t, gesamt)}</line>`;
   const inhalt = `<rect width="${W}" height="${H}" fill="#0b1017"/>${boden(K, -2, 2.6, -3.2, 3.2, 0.4)}`
@@ -211,11 +212,11 @@ function hotel(Art, Figur, zuText, h) {
   const nacht = still ? '' : anim('opacity', ['0', '0', '1', '1', '0'], [0, 7.4, 9, 15.2, T], T);
   return svg(W, H, 'Hotel Agent Lab: Ein Gast fragt nach dem Frühstück, der KI-Agent antwortet',
     `<rect width="${W}" height="${H}" fill="#f5eee2"/>${szene(false)}<g opacity="0">${nacht}<rect width="${W}" height="${H}" fill="#1b1612"/>${szene(true)}</g>`
-    + figur('guest', 0, 40, 318, 4.1) + figur('front_desk', 2, 1160, 318, 4.1, true)
-    + blase(48, 176, ['Kommen wir Samstag um', 'halb elf noch ans Frühstück?'], 'l', 0.6, 6.9, true)
+    + figur('guest', 0, kachel ? 205 : 40, 318, 4.1) + figur('front_desk', 2, kachel ? 995 : 1160, 318, 4.1, true)
+    + (kachel ? '' : blase(48, 176, ['Kommen wir Samstag um', 'halb elf noch ans Frühstück?'], 'l', 0.6, 6.9, true)
     + blase(1152, 176, ['Ja, samstags gibt es das', 'Buffet bis 11 Uhr.'], 'r', 2.6, 6.9, true)
     + blase(48, 176, ['Ich komme nicht mehr', 'in mein Zimmer.'], 'l', 9.3, 15, false)
-    + blase(1152, 176, ['Da hole ich jemanden', 'vom Team dazu.'], 'r', 11.3, 15, false));
+    + blase(1152, 176, ['Da hole ich jemanden', 'vom Team dazu.'], 'r', 11.3, 15, false)));
 }
 
 // ----------------------------------------------------------------
@@ -229,6 +230,13 @@ const { renderToStaticMarkup } = req('react-dom/server'), { createElement } = re
 for (still of [false, true]) {
   const aus = { banner: banner(S), robosim: robosim(S), laden: laden(), hotel: hotel(Art, Figur, renderToStaticMarkup, createElement) };
   for (const [n, s] of Object.entries(aus)) { writeFileSync(path.join(HIER, '../bilder', `${n}${still ? '-still' : ''}.svg`), s); console.log(n, still ? 'still' : '', Math.round(s.length / 1024) + ' KB'); }
+}
+for (still of [false, true]) {
+  const aus = {};
+  kachel = [0, 0, 870, 580]; aus.robosim = robosim(S);
+  kachel = [30, 0, 1140, 760]; aus.laden = laden();
+  kachel = [180, 0, 840, 560]; aus.hotel = hotel(Art, Figur, renderToStaticMarkup, createElement);
+  for (const [n, s] of Object.entries(aus)) writeFileSync(path.join(HIER, '../bilder', `kachel-${n}${still ? '-still' : ''}.svg`), s);
 }
 await Promise.all([zu1(), zu2(), zu3()]);
 process.exit(0);
