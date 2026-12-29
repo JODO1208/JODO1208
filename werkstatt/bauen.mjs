@@ -35,6 +35,17 @@ function anim(attr, werte, zeiten, dauer, ruhe, modus = 'linear') {
   return `<animate attributeName="${attr}" dur="${r1(dauer)}s" repeatCount="indefinite" calcMode="${modus}" keyTimes="${z.join(';')}" values="${w.join(';')}"/>`;
 }
 let kachel = null; // Ausschnitt [x, y, b, h] für die kleinen Bilder im Profil
+// Das Profil ist englisch (Banner und Kacheln), die großen Bilder stehen in deutschen READMEs.
+const text = (de, en) => (kachel ? en : de);
+const SCHRITTE_EN = {
+  'Vorposition Tisch': 'Approach table', 'Zum Werkstück': 'Move to workpiece', 'Greifer schließen': 'Close gripper',
+  'Anheben': 'Lift workpiece', 'Zur Maschine': 'Move to machine', 'Einlegen': 'Insert workpiece', 'Greifer öffnen': 'Open gripper',
+  'Rückzug': 'Retract', 'Ausfahren → Grundstellung': 'Return to home', 'Bearbeitung abwarten': 'Wait for machining',
+};
+const schrittName = (s) => {
+  if (kachel && !SCHRITTE_EN[s]) throw new Error(`Schritt ohne Übersetzung: ${s}`);
+  return text(s, SCHRITTE_EN[s]);
+};
 const svg = (w, h, titel, inhalt) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${kachel ? kachel.join(' ') : `0 0 ${w} ${h}`}" width="${kachel ? kachel[2] : w}" height="${kachel ? kachel[3] : h}" role="img"><title>${titel}</title><clipPath id="r"><rect ${kachel ? `x="${kachel[0]}" y="${kachel[1]}" width="${kachel[2]}" height="${kachel[3]}" rx="22"` : `width="${w}" height="${h}" rx="14"`}/></clipPath><g clip-path="url(#r)">${inhalt}</g></svg>`;
 
@@ -116,7 +127,7 @@ function banner(S) {
     + roboter(K, S.glieder, mit((f) => f.q), t, gesamt, frames.length - 1)
     + schrift.map((s) => s.plan).join('') + schrift.map((s) => s.tinte).join('')
     + `<rect y="${SZ}" width="${W}" height="${H - SZ}" fill="#141c28"/><path d="M0 ${SZ}H${W}" stroke="#2f3d55" stroke-width="1.5"/>${kurven}${namen}${kopf}`;
-  return svg(W, H, 'Ein Industrieroboter schreibt den Namen Jonas, darunter der Verlauf seiner sechs Gelenkwinkel', inhalt);
+  return svg(W, H, 'An industrial robot writes the name Jonas, with its six joint angles plotted below', inhalt);
 }
 
 // ---------------------------------------------------------------- RoboSim
@@ -151,7 +162,7 @@ function robosim(S) {
   }).join('');
   const schritt = schritte.map((s, k) => {
     const an = frames.map((f) => (f.step === k ? '1' : '0')); if (!an.includes('1')) return '';
-    return `<text x="34" y="60" font-family="${SANS}" font-size="32" font-weight="600" fill="#dbe4f0" opacity="${an[ruhe]}"><tspan fill="#38bdf8" font-family="${MONO}">${k + 1}</tspan><tspan dx="16">${s}</tspan>${anim('opacity', an, t, T, 0, 'discrete')}</text>`;
+    return `<text x="34" y="60" font-family="${SANS}" font-size="32" font-weight="600" fill="#dbe4f0" opacity="${an[ruhe]}"><tspan fill="#38bdf8" font-family="${MONO}">${k + 1}</tspan><tspan dx="16">${schrittName(s)}</tspan>${anim('opacity', an, t, T, 0, 'discrete')}</text>`;
   }).join('');
   const inhalt = `<rect width="${W}" height="${H}" fill="#0b1017"/>${boden(K, -2.4, 3.2, -2, 2.8, 0.4)}`
     + kasten(...teil('Seitenwand L'), grau) + kasten(...teil('Rückwand'), grau) + kasten(...teil('Maschinenbett'), grau)
@@ -160,8 +171,8 @@ function robosim(S) {
     + kasten([tisch.position[0], tisch.position[1], 0.35], tisch.size, ['#4a5a4a', '#3c4a3f', '#627463']) + werk
     + kasten(...teil('Seitenwand R'), ['#7dd3fc', '#7dd3fc', '#7dd3fc'], 0.13, '#e2e8f0') + kasten(...teil('Frontblende'), grau, 0.55) + kasten(...teil('Dach'), grau, 0.75)
     + bahn
-    + `<rect x="${px - 35}" width="${W - px + 35}" height="${H}" fill="#141c28"/><path d="M${px - 35} 0V${H}" stroke="#2f3d55" stroke-width="1.5"/><text x="${px}" y="60" font-family="${SANS}" font-size="28" font-weight="600" fill="#dbe4f0">Auslastung</text><text x="${px}" y="96" font-family="${SANS}" font-size="20" fill="#9aa9bf">der sechs Gelenkmotoren</text>${balken}${schritt}`;
-  return svg(W, H, 'RoboSim: Der Roboter belädt eine Werkzeugmaschine, rechts die Auslastung der Gelenke', inhalt);
+    + `<rect x="${px - 35}" width="${W - px + 35}" height="${H}" fill="#141c28"/><path d="M${px - 35} 0V${H}" stroke="#2f3d55" stroke-width="1.5"/><text x="${px}" y="60" font-family="${SANS}" font-size="28" font-weight="600" fill="#dbe4f0">${text('Auslastung', 'Motor load')}</text><text x="${px}" y="96" font-family="${SANS}" font-size="20" fill="#9aa9bf">${text('der sechs Gelenkmotoren', 'of the six joints')}</text>${balken}${schritt}`;
+  return svg(W, H, text('RoboSim: Der Roboter belädt eine Werkzeugmaschine, rechts die Auslastung der Gelenke', 'RoboSim: the robot loads a machine tool'), inhalt);
 }
 
 // ---------------------------------------------------------------- Ladesession-Explorer
@@ -186,12 +197,12 @@ function laden() {
     const nur = zeiten.length - 1 === i ? an(i) : still ? '' : anim('opacity', i ? ['0', '1', '0'] : ['1', '0'], i ? [0, zeiten[i], zeiten[i + 1]] : [0, zeiten[1]], T, 0, 'discrete');
     const h = Math.max(2, (z / max) * bh);
     const o = i === n - 1 ? 1 : 0;
-    return `<g opacity="${o}">${nur}<text x="52" y="160" font-size="132" font-weight="800" letter-spacing="-5" fill="#eef1f8">${j}</text><text x="56" y="236" font-size="44" font-weight="700" fill="#ffd98a">${summe.toLocaleString('de-DE')}</text></g>`
+    return `<g opacity="${o}">${nur}<text x="52" y="160" font-size="132" font-weight="800" letter-spacing="-5" fill="#eef1f8">${j}</text><text x="56" y="236" font-size="44" font-weight="700" fill="#ffd98a">${summe.toLocaleString(text('de-DE', 'en-US'))}</text></g>`
       + `<rect x="${bx + i * bb}" y="${r1(by - h)}" width="${bb - 6}" height="${r1(h)}" rx="3" fill="#7b93ff">${an(i)}</rect>`;
   }).join('');
   const achse = [0, 5, 10, 15].map((i) => `<text x="${bx + i * bb + 13}" y="${by + 32}" font-size="20" text-anchor="middle" fill="#9aa3b5">${D.jahre[i][0]}</text>`).join('');
-  return svg(W, H, 'Karte der öffentlichen Ladepunkte in Deutschland, wie sie seit 2010 dazugekommen sind',
-    `<rect width="${W}" height="${H}" fill="#0d1118"/><path d="${land}" fill="#1a212d" stroke="#3a4558" stroke-width="1.5" stroke-linejoin="round"/>${punkte}<g font-family="${SANS}">${links}<text x="56" y="272" font-size="22" fill="#9aa3b5">öffentliche Ladepunkte</text><path d="M${bx} ${by + 5}h${n * bb - 6}" stroke="#3a4558" stroke-width="1.5"/>${achse}<text x="56" y="722" font-size="17" fill="#7d879a">Heutiger Bestand nach Jahr der Inbetriebnahme. Stand 12.11.2026, Bundesnetzagentur.de</text></g>`);
+  return svg(W, H, text('Karte der öffentlichen Ladepunkte in Deutschland, wie sie seit 2010 dazugekommen sind', 'Map of public charging points in Germany, added year by year since 2010'),
+    `<rect width="${W}" height="${H}" fill="#0d1118"/><path d="${land}" fill="#1a212d" stroke="#3a4558" stroke-width="1.5" stroke-linejoin="round"/>${punkte}<g font-family="${SANS}">${links}<text x="56" y="272" font-size="22" fill="#9aa3b5">${text('öffentliche Ladepunkte', 'public charging points')}</text><path d="M${bx} ${by + 5}h${n * bb - 6}" stroke="#3a4558" stroke-width="1.5"/>${achse}<text x="56" y="722" font-size="17" fill="#7d879a">${text('Heutiger Bestand nach Jahr der Inbetriebnahme. Stand 12.11.2026', 'Points in service today, by year commissioned. As of 12 Nov 2026')}, Bundesnetzagentur.de</text></g>`);
 }
 
 // ---------------------------------------------------------------- Hotel Agent Lab
@@ -210,7 +221,7 @@ function hotel(Art, Figur, zuText, h) {
     return `<g opacity="${ruhe ? 1 : 0}">${zeig(von, bis)}<path d="M${zx} ${y + hh - 4}l${seite === 'r' ? 30 : -6} 30l${seite === 'r' ? -4 : 30} -30z" fill="${seite === 'r' ? '#7a5232' : '#fffbf4'}"/><rect x="${r1(X)}" y="${y}" width="${r1(w)}" height="${hh}" rx="18" fill="${seite === 'r' ? '#7a5232' : '#fffbf4'}"/>${zeilen.map((z, i) => `<text x="${r1(X + 24)}" y="${y + 43 + i * 35}" font-family="${SERIF}" font-size="28" fill="${seite === 'r' ? '#fffaf1' : '#2e241a'}">${z}</text>`).join('')}</g>`;
   };
   const nacht = still ? '' : anim('opacity', ['0', '0', '1', '1', '0'], [0, 7.4, 9, 15.2, T], T);
-  return svg(W, H, 'Hotel Agent Lab: Ein Gast fragt nach dem Frühstück, der KI-Agent antwortet',
+  return svg(W, H, text('Hotel Agent Lab: Ein Gast fragt nach dem Frühstück, der KI-Agent antwortet', 'Hotel Agent Lab: a guest and the receptionist in front of the hotel'),
     `<rect width="${W}" height="${H}" fill="#f5eee2"/>${szene(false)}<g opacity="0">${nacht}<rect width="${W}" height="${H}" fill="#1b1612"/>${szene(true)}</g>`
     + figur('guest', 0, kachel ? 205 : 40, 318, 4.1) + figur('front_desk', 2, kachel ? 995 : 1160, 318, 4.1, true)
     + (kachel ? '' : blase(48, 176, ['Kommen wir Samstag um', 'halb elf noch ans Frühstück?'], 'l', 0.6, 6.9, true)
